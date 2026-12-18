@@ -1,28 +1,8 @@
-# Headless demo image for DT-VI-Calib (discrete-time target-based IMU-camera
-# spatial-temporal calibration, ICRA 2026; based on Basalt).
-#
-# Build (from the repository root, at most 3 parallel jobs):
-#   docker build -f docker/Dockerfile.demo -t osrr/junlinsong__dt-vi-calib:demo .
-#
-# Data: TUM-VI IMU-camera calibration sequence used in the README (1.0 GB):
-#   docker/demo/fetch_data.sh <data>   # downloads dataset-calib-imu1_512_16.bag (md5-checked)
-#
-# Run (CPU only):
-#   docker run --rm --cpus=3 -e NVIDIA_VISIBLE_DEVICES=void \
-#     -v <data>:/data:ro osrr/junlinsong__dt-vi-calib:demo
-#
-# The demo runs basalt_calibrate (stereo double-sphere intrinsics/extrinsics) and
-# then basalt_calibrate_imu (the paper's discrete-time IMU-camera calibration; the
-# IMU timestamps are shifted by td_set = 50 ms in src/calibrate_imu.cpp), compares
-# the estimated time offset with 50 ms and T_i_c with data/tumvi_512_ds_calib.json,
-# and prints "[demo] RESULT: PASS|FAIL".
-# Environment variables: DEMO_BAG [/data/dataset-calib-imu1_512_16.bag],
-#   DEMO_SKIP_IMAGES [1], DEMO_OUT [fresh temporary directory].
-#
-# The upstream docker/b_image_*/Dockerfile only provide a development toolchain and
-# do not build the code; b_image_focal currently fails because the Intel RealSense
-# apt repository (librealsense.intel.com) no longer resolves. RealSense, clang and
-# the LLVM apt repository are not needed for calibration, so this image skips them.
+# Headless demo image for DT-VI-Calib (see "Docker" in README.md):
+#   docker build -f docker/Dockerfile.demo -t dt-vi-calib:demo .
+#   docker/demo/fetch_data.sh ~/tumvi
+#   docker run --rm -v ~/tumvi:/data:ro dt-vi-calib:demo
+# Only basalt_calibrate and basalt_calibrate_imu are built; RealSense and clang are not needed.
 
 FROM ubuntu:20.04
 
@@ -49,5 +29,4 @@ RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCXX_MARCH=x86-64 \
 
 RUN useradd -m -u 1000 calib
 USER calib
-ENV DEMO_BAG=/data/dataset-calib-imu1_512_16.bag
 CMD ["/opt/dt-vi-calib/docker/demo/run_demo.sh"]

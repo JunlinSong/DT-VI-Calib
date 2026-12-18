@@ -186,8 +186,8 @@ void load(Archive& archive,
   }
 }
 
-template <class Archive>
-void serialize(Archive& ar, Sophus::SE3d& p) {
+template <class Archive, int Options>
+void serialize(Archive& ar, Sophus::SE3<double, Options>& p) {
   ar(cereal::make_nvp("px", p.translation()[0]),
      cereal::make_nvp("py", p.translation()[1]),
      cereal::make_nvp("pz", p.translation()[2]),

@@ -101,7 +101,8 @@ set(CMAKE_CXX_FLAGS_CIDEBUG  "-O0 -DEIGEN_INITIALIZE_MATRICES_BY_NAN")          
 set(CMAKE_CXX_FLAGS_CIRELWITHDEBINFO "-O3 -DEIGEN_INITIALIZE_MATRICES_BY_NAN")  # CI version with no debug symbols
 
 # base set of compile flags
-set(BASALT_CXX_FLAGS "-Wall -Wextra -Werror -Wno-error=unused-parameter -ftemplate-backtrace-limit=0")
+# -Wno-error=array-bounds: GCC >= 12 (Ubuntu 24.04) reports false positives in Eigen's AVX code.
+set(BASALT_CXX_FLAGS "-Wall -Wextra -Werror -Wno-error=unused-parameter -Wno-error=array-bounds -ftemplate-backtrace-limit=0")
 
 # clang-specific compile flags
 if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" OR CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang")
@@ -279,6 +280,9 @@ set_property(TARGET basalt::opencv PROPERTY INTERFACE_LINK_LIBRARIES ${OpenCV_LI
 find_package(fmt REQUIRED)
 message(STATUS "Found {fmt} ${fmt_VERSION} in: ${fmt_DIR}")
 
+# Sophus formats Eigen types with fmt, unsupported since fmt 9 (Ubuntu 24.04).
+set(SOPHUS_USE_BASIC_LOGGING ON CACHE BOOL "Use basic logging in Sophus" FORCE)
+
 add_subdirectory(thirdparty)
 
 # custom scoped cli11 target
@@ -384,7 +388,8 @@ target_sources(basalt
 
 target_link_libraries(basalt
   PUBLIC ${STD_CXX_FS} basalt::opencv basalt::basalt-headers TBB::tbb ${SUITESPARSE_LIBRARIES}
-  PRIVATE basalt::magic_enum rosbag apriltag opengv nlohmann::json fmt::fmt)
+         fmt::fmt  # public: include/basalt/utils/format.hpp includes fmt
+  PRIVATE basalt::magic_enum rosbag apriltag opengv nlohmann::json)
 target_include_directories(basalt PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_definitions(basalt PUBLIC ${BASALT_COMPILE_DEFINITIONS})
 #target_compile_definitions(basalt PUBLIC BASALT_DISABLE_ASSERTS)

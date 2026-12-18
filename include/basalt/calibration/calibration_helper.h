@@ -60,7 +60,9 @@ struct ProjectedCornerData {
 };
 
 struct CalibInitPoseData {
-  Sophus::SE3d T_a_c;
+  // Unaligned: tbb::concurrent_unordered_map does not keep Eigen's AVX
+  // alignment for stored values (crashed with oneTBB and -march=native).
+  Sophus::SE3<double, Eigen::DontAlign> T_a_c;
   size_t num_inliers;
 
   Eigen::aligned_vector<Eigen::Vector2d> reprojected_corners;

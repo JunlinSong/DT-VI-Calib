@@ -423,8 +423,9 @@ void CalibHelper::computeInitialPose(
       [&](const auto &cam) {
         Sophus::SE3d T_target_camera;
         success = estimateTransformation(cam, cd.corners, cd.corner_ids,
-                                         aprilgrid_corner_pos_3d, cp.T_a_c,
-                                         num_inliers);
+                                         aprilgrid_corner_pos_3d,
+                                         T_target_camera, num_inliers);
+        cp.T_a_c = T_target_camera;
       },
       calib->intrinsics[cam_id].variant);
 
