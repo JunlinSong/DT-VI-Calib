@@ -1,0 +1,53 @@
+# Headless demo image for DT-VI-Calib (discrete-time target-based IMU-camera
+# spatial-temporal calibration, ICRA 2026; based on Basalt).
+#
+# Build (from the repository root, at most 3 parallel jobs):
+#   docker build -f docker/Dockerfile.demo -t osrr/junlinsong__dt-vi-calib:demo .
+#
+# Data: TUM-VI IMU-camera calibration sequence used in the README (1.0 GB):
+#   docker/demo/fetch_data.sh <data>   # downloads dataset-calib-imu1_512_16.bag (md5-checked)
+#
+# Run (CPU only):
+#   docker run --rm --cpus=3 -e NVIDIA_VISIBLE_DEVICES=void \
+#     -v <data>:/data:ro osrr/junlinsong__dt-vi-calib:demo
+#
+# The demo runs basalt_calibrate (stereo double-sphere intrinsics/extrinsics) and
+# then basalt_calibrate_imu (the paper's discrete-time IMU-camera calibration; the
+# IMU timestamps are shifted by td_set = 50 ms in src/calibrate_imu.cpp), compares
+# the estimated time offset with 50 ms and T_i_c with data/tumvi_512_ds_calib.json,
+# and prints "[demo] RESULT: PASS|FAIL".
+# Environment variables: DEMO_BAG [/data/dataset-calib-imu1_512_16.bag],
+#   DEMO_SKIP_IMAGES [1], DEMO_OUT [fresh temporary directory].
+#
+# The upstream docker/b_image_*/Dockerfile only provide a development toolchain and
+# do not build the code; b_image_focal currently fails because the Intel RealSense
+# apt repository (librealsense.intel.com) no longer resolves. RealSense, clang and
+# the LLVM apt repository are not needed for calibration, so this image skips them.
+
+FROM ubuntu:20.04
+
+ARG DEBIAN_FRONTEND=noninteractive
+ARG MAKE_JOBS=3
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates gcc g++ cmake make git pkg-config python3 \
+        libtbb-dev libeigen3-dev libglew-dev libgl1-mesa-dev libjpeg-dev libpng-dev \
+        liblz4-dev libbz2-dev libboost-regex-dev libboost-filesystem-dev \
+        libboost-date-time-dev libboost-program-options-dev libgtest-dev \
+        libopencv-dev libfmt-dev libsuitesparse-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY . /opt/dt-vi-calib
+WORKDIR /opt/dt-vi-calib
+
+# CXX_MARCH=x86-64 instead of the default "native" so the image runs on any x86-64 host.
+RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCXX_MARCH=x86-64 \
+    && cmake --build build --target basalt_calibrate basalt_calibrate_imu -- -j${MAKE_JOBS} \
+    && install -m 0755 build/basalt_calibrate build/basalt_calibrate_imu /usr/local/bin/ \
+    && install -m 0755 build/libbasalt.so /usr/local/lib/ && ldconfig \
+    && rm -rf build
+
+RUN useradd -m -u 1000 calib
+USER calib
+ENV DEMO_BAG=/data/dataset-calib-imu1_512_16.bag
+CMD ["/opt/dt-vi-calib/docker/demo/run_demo.sh"]
